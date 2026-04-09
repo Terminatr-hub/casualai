@@ -1,0 +1,10 @@
+dowhy>=0.11
+causal-learn>=0.1.3
+pandas>=1.5
+numpy>=1.23
+matplotlib>=3.6
+networkx>=3.0
+scipy>=1.10
+scikit-learn>=1.2
+pydot>=1.4
+graphviz

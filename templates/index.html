@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Causal AI Climate Risk Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=JetBrains+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="background-overlay"></div>
+    
+    <nav class="navbar">
+        <div class="logo">
+            <i class="fa-solid fa-cloud-bolt"></i>
+            <span>CausalAI Climate</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="#assessment" class="active">Local Assessment</a></li>
+            <li><a href="#dag">Causal DAG</a></li>
+            <li><a href="#distributions">Distributions</a></li>
+        </ul>
+    </nav>
+
+    <header class="hero">
+        <div class="hero-content">
+            <h1>Decoding Climate Drivers</h1>
+            <p>A statistical approach moving beyond correlation to uncover true causal relationships in extreme weather data.</p>
+            <div class="hero-stats">
+                <div class="stat-box highlight-stat">
+                    <span class="stat-value" id="ate-display">0.000</span>
+                    <span class="stat-name">Estimated Cause Effect</span>
+                </div>
+            </div>
+            <a href="#assessment" class="btn primary-btn">Run Assessment <i class="fa-solid fa-arrow-down"></i></a>
+        </div>
+    </header>
+
+    <main class="container">
+        
+        <!-- NEW INTERACTIVE ASSESSMENT SECTION -->
+        <section id="assessment" class="glass-panel">
+            <div class="panel-header">
+                <h2><i class="fa-solid fa-upload"></i> Local Assessment Hub</h2>
+                <span class="badge">Interactive</span>
+            </div>
+            <p class="section-desc">Upload a local weather CSV to dynamically estimate causal effects using DoWhy and PC algorithm.</p>
+            
+            <div class="assessment-grid">
+                <!-- Dropzone -->
+                <div class="upload-zone" id="dropzone">
+                    <i class="fa-solid fa-file-csv fa-3x"></i>
+                    <p>Drag & Drop your dataset here</p>
+                    <input type="file" id="fileInput" accept=".csv" class="hidden-input">
+                    <button class="btn secondary-btn" onclick="document.getElementById('fileInput').click()">Browse Local File</button>
+                    <div id="upload-status" class="status-msg"></div>
+                </div>
+
+                <!-- Configurator -->
+                <div class="configurator glass-panel" id="configurator" style="display: none; box-shadow:none;">
+                    <h3><i class="fa-solid fa-gears"></i> Configure Analysis</h3>
+                    <div class="form-group">
+                        <label>Potential Cause (Treatment):</label>
+                        <select id="treatment-select" class="premium-select"></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Expected Outcome (Effect):</label>
+                        <select id="outcome-select" class="premium-select"></select>
+                    </div>
+                    
+                    <button id="run-btn" class="btn primary-btn run-btn-wide">
+                        <i class="fa-solid fa-play"></i> Run Causal AI
+                    </button>
+                </div>
+            </div>
+
+            <!-- Loader -->
+            <div id="loading" class="loading-state hidden">
+                <div class="spinner"></div>
+                <p>Running PC Causal Discovery & DoWhy Backdoor Adjustment...</p>
+                <p class="small-text">(This takes ~15 seconds on 5k rows)</p>
+            </div>
+        </section>
+
+        <!-- RESULTS SECTION -->
+        <section id="analysis" class="glass-panel main-analysis hidden">
+            <div class="panel-header">
+                <h2><i class="fa-solid fa-microscope"></i> Analysis Results</h2>
+                <span class="badge">DoWhy Output</span>
+            </div>
+            <div class="question-box">
+                <h3 id="result-question">Does X cause Y?</h3>
+            </div>
+            
+            <div class="two-col">
+                <div class="result-card">
+                    <h4>Average Treatment Effect (ATE)</h4>
+                    <div class="ate-huge"><span id="result-ate">0.00</span></div>
+                    <p class="interpretation"><i class="fa-solid fa-check-circle success-icon"></i> <strong>Conclusion:</strong> 1 unit increase in the cause leads to a <span id="result-ate-text">...</span> unit change in outcome.</p>
+                </div>
+            </div>
+            
+            <div class="raw-output-toggle">
+                <button id="toggle-raw" class="btn secondary-btn"><i class="fa-solid fa-terminal"></i> Show Raw Python Output</button>
+            </div>
+            <div id="raw-log" class="terminal-window hidden">
+                <div class="terminal-header">
+                    <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+                    <span class="title">cmd - python causal_analysis.py</span>
+                </div>
+                <pre><code id="log-content">Loading...</code></pre>
+            </div>
+        </section>
+
+        <section id="dag" class="glass-panel hidden">
+            <div class="panel-header">
+                <h2><i class="fa-solid fa-project-diagram"></i> Discovered Causal Model (DAG)</h2>
+            </div>
+            <p class="section-desc">The PC Algorithm automatically discovered this causal structure from your uploaded data.</p>
+            <div class="image-container tilt-effect">
+                <img id="dag-img" src="" alt="Causal DAG">
+            </div>
+        </section>
+
+        <section id="distributions" class="glass-panel hidden">
+            <div class="panel-header">
+                <h2><i class="fa-solid fa-chart-bar"></i> Exploratory Data</h2>
+            </div>
+            <div class="two-col">
+                <div class="image-container zoom-effect">
+                    <img id="heat-img" src="" alt="Correlation Heatmap" style="max-width:100%;">
+                </div>
+                <div class="image-container zoom-effect">
+                    <img id="dist-img" src="" alt="Distributions" style="max-width:100%;">
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <p>Built with DoWhy, causal-learn, and Flask.</p>
+    </footer>
+
+    <script>
+        let uploadedFilePath = '';
+
+        document.getElementById('fileInput').addEventListener('change', handleFileUpload);
+        
+        function handleFileUpload(e) {
+            const file = e.target.files[0];
+            if(!file) return;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            document.getElementById('upload-status').textContent = 'Uploading...';
+
+            fetch('/api/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    uploadedFilePath = data.filepath;
+                    document.getElementById('upload-status').innerHTML = '<span class="status pass"><i class="fa-solid fa-check"></i> ' + file.name + ' uploaded successfully!</span>';
+                    
+                    // Populate dropdowns
+                    const treatmentSel = document.getElementById('treatment-select');
+                    const outcomeSel = document.getElementById('outcome-select');
+                    treatmentSel.innerHTML = '';
+                    outcomeSel.innerHTML = '';
+                    
+                    data.columns.forEach(col => {
+                        treatmentSel.add(new Option(col, col));
+                        outcomeSel.add(new Option(col, col));
+                    });
+
+                    // Select second item for outcome if available
+                    if (data.columns.length > 1) {
+                        outcomeSel.selectedIndex = 1;
+                    }
+
+                    document.getElementById('configurator').style.display = 'block';
+                } else {
+                    alert('Upload failed: ' + data.message);
+                }
+            })
+            .catch(err => console.error(err));
+        }
+
+        document.getElementById('run-btn').addEventListener('click', () => {
+            const treatment = document.getElementById('treatment-select').value;
+            const outcome = document.getElementById('outcome-select').value;
+            
+            if(treatment === outcome) {
+                alert("Treatment and outcome must be different!");
+                return;
+            }
+
+            // UI Loading state
+            document.getElementById('loading').classList.remove('hidden');
+            document.getElementById('analysis').classList.add('hidden');
+            document.getElementById('dag').classList.add('hidden');
+            document.getElementById('distributions').classList.add('hidden');
+            
+            document.getElementById('result-question').innerHTML = `Does <strong>${treatment}</strong> cause <strong>${outcome}</strong>?`;
+
+            fetch('/api/analyze', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    csv_path: uploadedFilePath,
+                    treatment: treatment,
+                    outcome: outcome
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('loading').classList.add('hidden');
+                
+                if(data.status === 'success') {
+                    // Update texts
+                    document.getElementById('ate-display').textContent = data.data.ate;
+                    document.getElementById('result-ate').textContent = data.data.ate;
+                    document.getElementById('result-ate-text').innerHTML = `<strong>${data.data.ate}</strong>`;
+                    document.getElementById('log-content').textContent = data.data.logs;
+                    
+                    // Reload images with timestamp to defeat browser caching
+                    const ts = new Date().getTime();
+                    document.getElementById('dag-img').src = `/outputs/causal_dag_manual.png?t=${ts}`;
+                    document.getElementById('heat-img').src = `/outputs/correlation_heatmap.png?t=${ts}`;
+                    document.getElementById('dist-img').src = `/outputs/variable_distributions.png?t=${ts}`;
+
+                    // Show sections
+                    document.getElementById('analysis').classList.remove('hidden');
+                    document.getElementById('dag').classList.remove('hidden');
+                    document.getElementById('distributions').classList.remove('hidden');
+                    
+                    document.getElementById('analysis').scrollIntoView({behavior: 'smooth'});
+                } else {
+                    alert('Error: ' + data.message);
+                }
+            })
+            .catch(err => {
+                document.getElementById('loading').classList.add('hidden');
+                alert('Analysis failed');
+                console.error(err);
+            });
+        });
+
+        // Toggle raw logs
+        document.getElementById('toggle-raw').addEventListener('click', (e) => {
+            const logWindow = document.getElementById('raw-log');
+            logWindow.classList.toggle('hidden');
+            e.target.innerHTML = logWindow.classList.contains('hidden') ? 
+                '<i class="fa-solid fa-terminal"></i> Show Raw Python Output' : 
+                '<i class="fa-solid fa-eye-slash"></i> Hide Output';
+        });
+
+        // Dropzone drag-and-drop mechanics
+        const dropzone = document.getElementById('dropzone');
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.style.borderColor = 'var(--primary)';
+        });
+        dropzone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            dropzone.style.borderColor = 'var(--panel-border)';
+        });
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.style.borderColor = 'var(--panel-border)';
+            const files = e.dataTransfer.files;
+            if (files.length) {
+                document.getElementById('fileInput').files = files;
+                handleFileUpload({target: {files: files}});
+            }
+        });
+    </script>
+</body>
+</html>
